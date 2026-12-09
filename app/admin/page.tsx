@@ -650,8 +650,8 @@ function AdminDashboard({ password, onLogout }: { password: string; onLogout: ()
 
                           {/* Message */}
                           {orderMsg?.id === order.id && (
-                            <p className={`text-xs ${orderMsg.type === 'success' ? 'text-green-400' : 'text-red-400'}`}>
-                              {orderMsg.text}
+                            <p className={`text-xs ${orderMsg?.type === 'success' ? 'text-green-400' : 'text-red-400'}`}>
+                              {orderMsg?.text}
                             </p>
                           )}
 
