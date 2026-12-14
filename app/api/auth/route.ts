@@ -1,20 +1,13 @@
 import { NextResponse } from 'next/server'
-import { readFileSync } from 'fs'
-import { join } from 'path'
+import { supabase } from '../../lib/supabase'
 
-const ADMIN_PATH = join(process.cwd(), 'data', 'admin.json')
-
-// In-memory rate limiter — resets on server restart
-// Key: IP address, Value: { count, firstAttempt }
 const failMap = new Map<string, { count: number; firstAttempt: number }>()
-const MAX_ATTEMPTS  = 10          // max gagal dalam window
-const WINDOW_MS     = 15 * 60000  // 15 menit
-const LOCKOUT_MS    = 15 * 60000  // lockout 15 menit setelah exceed
+const MAX_ATTEMPTS = 10
+const WINDOW_MS    = 15 * 60000
+const LOCKOUT_MS   = 15 * 60000
 
-/** Cek password saja — tidak mengubah data apapun */
 export async function POST(request: Request) {
   try {
-    // Rate limiting per IP
     const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
               || request.headers.get('x-real-ip')
               || 'unknown'
@@ -23,7 +16,6 @@ export async function POST(request: Request) {
     const record = failMap.get(ip)
 
     if (record) {
-      // Reset jika window sudah lewat
       if (now - record.firstAttempt > WINDOW_MS) {
         failMap.delete(ip)
       } else if (record.count >= MAX_ATTEMPTS) {
@@ -36,16 +28,19 @@ export async function POST(request: Request) {
     }
 
     const { password } = await request.json()
-    const admin = JSON.parse(readFileSync(ADMIN_PATH, 'utf-8'))
 
-    if (password !== admin.password) {
-      // Catat gagal
+    const { data } = await supabase
+      .from('product')
+      .select('admin_password')
+      .eq('id', 1)
+      .single()
+
+    if (password !== data?.admin_password) {
       const r = failMap.get(ip) || { count: 0, firstAttempt: now }
       failMap.set(ip, { count: r.count + 1, firstAttempt: r.firstAttempt })
       return NextResponse.json({ error: 'Password salah' }, { status: 401 })
     }
 
-    // Sukses — hapus record
     failMap.delete(ip)
     return NextResponse.json({ ok: true })
   } catch {

@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server'
-import { readFileSync, writeFileSync } from 'fs'
-import { join } from 'path'
-
-const PRODUCT_PATH = join(process.cwd(), 'data', 'product.json')
-const ADMIN_PATH = join(process.cwd(), 'data', 'admin.json')
+import { supabase, checkAuth } from '../../lib/supabase'
 
 export async function GET() {
   try {
-    const data = JSON.parse(readFileSync(PRODUCT_PATH, 'utf-8'))
+    const { data, error } = await supabase
+      .from('product')
+      .select('id, name, price, originalPrice, description, tagline, image, wallet')
+      .eq('id', 1)
+      .single()
+    if (error) throw error
     return NextResponse.json(data)
   } catch {
     return NextResponse.json({ error: 'Failed to read product' }, { status: 500 })
@@ -19,38 +20,38 @@ export async function PUT(request: Request) {
     const body = await request.json()
     const { _password, ...productData } = body
 
-    // Validate password
-    const admin = JSON.parse(readFileSync(ADMIN_PATH, 'utf-8'))
-    if (_password !== admin.password) {
+    if (!(await checkAuth(_password))) {
       return NextResponse.json({ error: 'Password salah' }, { status: 401 })
     }
 
-    // Strip any underscore-prefixed keys that may have leaked in
     const cleanData = Object.fromEntries(
       Object.entries(productData).filter(([k]) => !k.startsWith('_'))
     )
 
-    writeFileSync(PRODUCT_PATH, JSON.stringify(cleanData, null, 2))
+    const { error } = await supabase.from('product').update(cleanData).eq('id', 1)
+    if (error) throw error
     return NextResponse.json({ success: true })
   } catch {
     return NextResponse.json({ error: 'Gagal menyimpan produk' }, { status: 500 })
   }
 }
 
-// Change admin password
 export async function PATCH(request: Request) {
   try {
     const { currentPassword, newPassword } = await request.json()
-    const admin = JSON.parse(readFileSync(ADMIN_PATH, 'utf-8'))
 
-    if (currentPassword !== admin.password) {
+    if (!(await checkAuth(currentPassword))) {
       return NextResponse.json({ error: 'Password lama salah' }, { status: 401 })
     }
     if (!newPassword || newPassword.length < 6) {
       return NextResponse.json({ error: 'Password baru minimal 6 karakter' }, { status: 400 })
     }
 
-    writeFileSync(ADMIN_PATH, JSON.stringify({ password: newPassword }, null, 2))
+    const { error } = await supabase
+      .from('product')
+      .update({ admin_password: newPassword })
+      .eq('id', 1)
+    if (error) throw error
     return NextResponse.json({ success: true })
   } catch {
     return NextResponse.json({ error: 'Gagal mengubah password' }, { status: 500 })
