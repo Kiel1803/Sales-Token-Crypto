@@ -29,13 +29,17 @@ export async function POST(request: Request) {
 
     const { password } = await request.json()
 
-    const { data } = await supabase
+    const { data, error: sbError } = await supabase
       .from('product')
       .select('admin_password')
       .eq('id', 1)
       .single()
 
-    if (password !== data?.admin_password) {
+    if (sbError || !data) {
+      return NextResponse.json({ error: `DB error: ${sbError?.message || 'no data'}` }, { status: 500 })
+    }
+
+    if (password !== data.admin_password) {
       const r = failMap.get(ip) || { count: 0, firstAttempt: now }
       failMap.set(ip, { count: r.count + 1, firstAttempt: r.firstAttempt })
       return NextResponse.json({ error: 'Password salah' }, { status: 401 })
