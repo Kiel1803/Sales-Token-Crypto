@@ -8,10 +8,10 @@ export async function GET() {
       .select('id, name, price, originalPrice, description, tagline, image, wallet')
       .eq('id', 1)
       .single()
-    if (error) throw error
+    if (error) return NextResponse.json({ error: `Supabase error: ${error.message}` }, { status: 500 })
     return NextResponse.json(data)
-  } catch {
-    return NextResponse.json({ error: 'Failed to read product' }, { status: 500 })
+  } catch (e: any) {
+    return NextResponse.json({ error: `Failed to read product: ${e?.message || e}` }, { status: 500 })
   }
 }
 
