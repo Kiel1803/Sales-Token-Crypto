@@ -29,10 +29,10 @@ export async function PUT(request: Request) {
     )
 
     const { error } = await supabase.from('product').update(cleanData).eq('id', 1)
-    if (error) throw error
+    if (error) return NextResponse.json({ error: `Supabase: ${error.message}` }, { status: 500 })
     return NextResponse.json({ success: true })
-  } catch {
-    return NextResponse.json({ error: 'Gagal menyimpan produk' }, { status: 500 })
+  } catch (e: any) {
+    return NextResponse.json({ error: `Gagal menyimpan produk: ${e?.message}` }, { status: 500 })
   }
 }
 
