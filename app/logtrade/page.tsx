@@ -336,9 +336,9 @@ export default function LogTradePage() {
     : [...logs].reverse()
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white flex">
-      {/* Sidebar */}
-      <aside className="w-52 bg-gray-900 border-r border-gray-800 flex flex-col shrink-0">
+    <div className="min-h-screen bg-gray-950 text-white flex flex-col md:flex-row">
+      {/* Sidebar — desktop only */}
+      <aside className="hidden md:flex w-52 bg-gray-900 border-r border-gray-800 flex-col shrink-0">
         <div className="p-4 border-b border-gray-800">
           <div className="text-cyan-400 font-bold text-lg">Log Trade</div>
           <div className="text-gray-500 text-xs mt-0.5">bot-kr monitor</div>
@@ -368,10 +368,14 @@ export default function LogTradePage() {
 
       {/* Main */}
       <div className="flex-1 flex flex-col min-w-0">
-        <div className="border-b border-gray-800 px-5 py-3 flex items-center justify-between bg-gray-900/50 shrink-0">
-          <div className="text-sm font-semibold text-white">{TAB_LABEL[tab]}</div>
+        {/* Header */}
+        <div className="border-b border-gray-800 px-4 py-3 flex items-center justify-between bg-gray-900/50 shrink-0">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-semibold text-white">{TAB_LABEL[tab]}</span>
+            <span className={`w-2 h-2 rounded-full inline-block md:hidden ${connected ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`} />
+          </div>
           <div className="flex items-center gap-3">
-            <label className="flex items-center gap-2 text-xs text-gray-400 cursor-pointer select-none">
+            <label className="hidden sm:flex items-center gap-2 text-xs text-gray-400 cursor-pointer select-none">
               <input type="checkbox" checked={autoScroll} onChange={e => setAutoScroll(e.target.checked)} className="accent-cyan-500" />
               Auto scroll
             </label>
@@ -379,10 +383,8 @@ export default function LogTradePage() {
           </div>
         </div>
 
-        <div
-          className="flex-1 overflow-y-auto p-4 flex flex-col gap-3"
-          style={{ maxHeight: tab === 'general' ? 'calc(100vh - 160px)' : 'calc(100vh - 100px)' }}
-        >
+        {/* Log list */}
+        <div className="flex-1 overflow-y-auto p-3 md:p-4 flex flex-col gap-3 pb-20 md:pb-4">
           {loading && displayLogs.length === 0 && (
             <div className="text-gray-500 text-sm text-center mt-10">Memuat log...</div>
           )}
@@ -395,8 +397,9 @@ export default function LogTradePage() {
           <div ref={bottomRef} />
         </div>
 
+        {/* Chat input (General only) */}
         {tab === 'general' && (
-          <form onSubmit={sendChat} className="border-t border-gray-800 p-3 flex gap-2 bg-gray-900/50 shrink-0">
+          <form onSubmit={sendChat} className="border-t border-gray-800 p-3 flex gap-2 bg-gray-900/50 shrink-0 fixed md:static bottom-14 md:bottom-auto left-0 right-0 z-10">
             <input
               type="text"
               value={chat}
@@ -414,6 +417,21 @@ export default function LogTradePage() {
           </form>
         )}
       </div>
+
+      {/* Bottom nav — mobile only */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-gray-900 border-t border-gray-800 flex z-20">
+        {(['trade', 'autobuy', 'general'] as Tab[]).map(t => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            className={`flex-1 py-3 text-xs font-medium transition-colors ${
+              tab === t ? 'text-cyan-400 border-t-2 border-cyan-500' : 'text-gray-500'
+            }`}
+          >
+            {TAB_LABEL[t]}
+          </button>
+        ))}
+      </nav>
     </div>
   )
 }
