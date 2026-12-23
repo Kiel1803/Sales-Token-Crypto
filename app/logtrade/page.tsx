@@ -286,9 +286,10 @@ export default function LogTradePage() {
     setLoading(true)
     fetchLogs(tab).finally(() => setLoading(false))
 
-    const url     = process.env.NEXT_PUBLIC_SUPABASE_URL!
-    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    const sb      = createClient(url, anonKey)
+    const url     = process.env.NEXT_PUBLIC_SUPABASE_URL
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    if (!url || !anonKey) return
+    const sb = createClient(url, anonKey)
 
     const channel = sb
       .channel('bot_logs_realtime')
