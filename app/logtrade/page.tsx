@@ -251,7 +251,7 @@ function LogCard({ log, tab }: { log: LogEntry; tab: Tab }) {
 
 export default function LogTradePage() {
   const [pin, setPin]           = useState('')
-  const [authed, setAuthed]     = useState(() => sessionStorage.getItem('logtrade_auth') === '1')
+  const [authed, setAuthed]     = useState(false)
   const [pinError, setPinError] = useState('')
   const [tab, setTab]           = useState<Tab>('trade')
   const [logs, setLogs]         = useState<LogEntry[]>([])
@@ -263,6 +263,10 @@ export default function LogTradePage() {
   const bottomRef = useRef<HTMLDivElement>(null)
   const tabRef    = useRef<Tab>(tab)
   tabRef.current  = tab
+
+  useEffect(() => {
+    if (sessionStorage.getItem('logtrade_auth') === '1') setAuthed(true)
+  }, [])
 
   function handlePin(e: React.FormEvent) {
     e.preventDefault()
