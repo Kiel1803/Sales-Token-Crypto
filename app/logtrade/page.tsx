@@ -66,16 +66,38 @@ function parseTrade(msg: string) {
 }
 
 function parseAutobuy(msg: string) {
-  if (msg.includes('Auto-buy W1 KR berhasil')) return { kind: 'buy_ok' as const, wallet: 'W1', detail: msg.split('berhasil:')[1]?.trim() }
-  if (msg.includes('Auto-buy W2 KR berhasil')) return { kind: 'buy_ok' as const, wallet: 'W2', detail: msg.split('berhasil:')[1]?.trim() }
-  if (msg.includes('Auto-buy W1 KR gagal'))   return { kind: 'buy_fail' as const, wallet: 'W1', detail: msg.split('gagal:')[1]?.trim() }
-  if (msg.includes('Auto-buy W2 KR gagal'))   return { kind: 'buy_fail' as const, wallet: 'W2', detail: msg.split('gagal:')[1]?.trim() }
-  if (msg.includes('Auto-sell W1 KR:')) {
-    const buy  = msg.match(/buy ([\d.]+) ONEUSD/)?.[1]
-    const jual = msg.match(/jual ([\d.]+) SHILTZx/)?.[1]
+  // New format
+  if (msg.includes('AUTO BUY W1 KR |') && !msg.includes('GAGAL')) {
+    const oneusd = msg.match(/ONEUSD: ([\d.]+)/)?.[1]
+    const pct    = msg.match(/\(([\d.]+%[^)]+)\)/)?.[1]
+    const status = msg.match(/Status: (\w+)/)?.[1]
+    const tx     = msg.match(/TX: (0x[0-9a-fA-F]+)/)?.[1]
+    return { kind: 'buy_ok' as const, wallet: 'W1', oneusd, pct, status, tx }
+  }
+  if (msg.includes('AUTO BUY W2 KR |') && !msg.includes('GAGAL')) {
+    const oneusd = msg.match(/ONEUSD: ([\d.]+)/)?.[1]
+    const pct    = msg.match(/\(([\d.]+%[^)]+)\)/)?.[1]
+    const status = msg.match(/Status: (\w+)/)?.[1]
+    const tx     = msg.match(/TX: (0x[0-9a-fA-F]+)/)?.[1]
+    return { kind: 'buy_ok' as const, wallet: 'W2', oneusd, pct, status, tx }
+  }
+  if (msg.includes('AUTO BUY W1 KR GAGAL')) {
+    const detail = msg.split('GAGAL |')[1]?.trim()
+    return { kind: 'buy_fail' as const, wallet: 'W1', detail }
+  }
+  if (msg.includes('AUTO BUY W2 KR GAGAL')) {
+    const detail = msg.split('GAGAL |')[1]?.trim()
+    return { kind: 'buy_fail' as const, wallet: 'W2', detail }
+  }
+  if (msg.includes('AUTO SELL W1 KR |') && !msg.includes('GAGAL')) {
+    const buy  = msg.match(/Trigger buy: ([\d.]+) ONEUSD/)?.[1]
+    const jual = msg.match(/Jual: ([\d.]+) SHILTZx/)?.[1]
     return { kind: 'sell_ok' as const, wallet: 'W1', buy, jual }
   }
-  if (msg.includes('Auto-sell W1 KR gagal')) return { kind: 'sell_fail' as const, wallet: 'W1', detail: msg.split('gagal:')[1]?.trim() }
+  if (msg.includes('AUTO SELL W1 KR GAGAL')) {
+    const detail = msg.split('GAGAL |')[1]?.trim()
+    return { kind: 'sell_fail' as const, wallet: 'W1', detail }
+  }
   return null
 }
 
@@ -150,16 +172,36 @@ function AutobuyCard({ log }: { log: LogEntry }) {
 
   if (ab.kind === 'buy_ok') return (
     <div className="rounded-2xl border border-green-700/60 bg-green-950/25 p-4">
-      <div className="flex items-center justify-between mb-2">
+      <div className="flex items-center justify-between mb-3">
         <span className="text-green-400 font-bold text-sm">🤖 AUTO BUY {ab.wallet} ✓</span>
         <span className="text-gray-500 text-xs">{timeOnly(log.created_at)}</span>
       </div>
-      {ab.detail && (
-        <a href={`${EXPLORER}${ab.detail}`} target="_blank" rel="noopener noreferrer"
-          className="text-xs text-green-400 underline underline-offset-2 font-mono break-all">
-          {ab.detail}
-        </a>
-      )}
+      <div className="flex flex-col gap-1.5 text-sm">
+        {ab.oneusd && (
+          <div className="flex items-center gap-2">
+            <span>💰</span>
+            <span className="text-gray-400">ONEUSD:</span>
+            <span className="text-white font-semibold">{ab.oneusd}</span>
+            {ab.pct && <span className="text-gray-500 text-xs">({ab.pct})</span>}
+          </div>
+        )}
+        {ab.status && (
+          <div className="flex items-center gap-2">
+            <span>✅</span>
+            <span className="text-gray-400">Status:</span>
+            <span className="text-green-400 font-semibold">{ab.status}</span>
+          </div>
+        )}
+        {ab.tx && (
+          <div className="flex items-center gap-2 mt-1">
+            <span>🔗</span>
+            <a href={`${EXPLORER}${ab.tx}`} target="_blank" rel="noopener noreferrer"
+              className="text-green-400 hover:text-green-300 text-sm font-semibold underline underline-offset-2">
+              Lihat TX
+            </a>
+          </div>
+        )}
+      </div>
     </div>
   )
 
@@ -175,15 +217,22 @@ function AutobuyCard({ log }: { log: LogEntry }) {
 
   if (ab.kind === 'sell_ok') return (
     <div className="rounded-2xl border border-blue-700/60 bg-blue-950/25 p-4">
-      <div className="flex items-center justify-between mb-2">
+      <div className="flex items-center justify-between mb-3">
         <span className="text-blue-400 font-bold text-sm">🤖 AUTO SELL {ab.wallet} ✓</span>
         <span className="text-gray-500 text-xs">{timeOnly(log.created_at)}</span>
       </div>
-      <p className="text-sm text-white">
-        Trigger buy <span className="text-blue-400 font-semibold">{ab.buy} ONEUSD</span>
-        <span className="text-gray-500 mx-1">→</span>
-        jual <span className="text-cyan-400 font-semibold">{ab.jual} SHILTZx</span>
-      </p>
+      <div className="flex flex-col gap-1.5 text-sm">
+        <div className="flex items-center gap-2">
+          <span>🔴</span>
+          <span className="text-gray-400">Trigger buy:</span>
+          <span className="text-blue-400 font-semibold">{ab.buy} ONEUSD</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span>🪙</span>
+          <span className="text-gray-400">Jual:</span>
+          <span className="text-cyan-400 font-semibold">{ab.jual} SHILTZx</span>
+        </div>
+      </div>
     </div>
   )
 
