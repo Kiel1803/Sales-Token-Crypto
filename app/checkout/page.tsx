@@ -579,7 +579,7 @@ export default function CheckoutPage() {
           ) : <div />}
 
           <div className="flex items-center gap-2">
-            <img src="/kiel_store.png" alt="Kiel Store" className="w-7 h-7 object-contain" />
+            <img src="/kiel_store.png" alt="Shiltz Store" className="w-7 h-7 object-contain" />
             <span
               className="font-bold tracking-widest text-sm"
               style={{
@@ -588,7 +588,7 @@ export default function CheckoutPage() {
                 WebkitTextFillColor: 'transparent',
                 filter: 'drop-shadow(0 0 6px rgba(0,212,255,0.5))',
               }}
-            >KIEL STORE</span>
+            >SHILTZ STORE</span>
           </div>
 
           {/* Step dots */}

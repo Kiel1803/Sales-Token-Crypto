@@ -303,7 +303,7 @@ function AdminDashboard({ password, onLogout }: { password: string; onLogout: ()
             </div>
             <div>
               <p className="text-white font-bold text-sm">Admin Panel</p>
-              <p className="text-slate-600 text-xs">Kiel Store</p>
+              <p className="text-slate-600 text-xs">Shiltz Store</p>
             </div>
           </div>
 

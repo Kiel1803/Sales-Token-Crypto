@@ -31,7 +31,7 @@ function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
         {/* Logo */}
         <div className="flex items-center gap-2">
-          <img src="/kiel_store.png" alt="Kiel Store" className="w-10 h-10 object-contain" />
+          <img src="/kiel_store.png" alt="Shiltz Store" className="w-10 h-10 object-contain" />
           <span
             className="font-bold tracking-widest text-sm"
             style={{
@@ -41,7 +41,7 @@ function Navbar() {
               textShadow: 'none',
               filter: 'drop-shadow(0 0 6px rgba(0,212,255,0.5))',
             }}
-          >KIEL STORE</span>
+          >SHILTZ STORE</span>
         </div>
 
         {/* Desktop nav */}
@@ -428,7 +428,7 @@ function Footer() {
     <footer className="py-10 border-t" style={{ borderColor: 'rgba(0,212,255,0.1)', background: 'rgba(3,7,18,0.8)' }}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-2">
-          <img src="/kiel_store.png" alt="Kiel Store" className="w-10 h-10 object-contain" />
+          <img src="/kiel_store.png" alt="Shiltz Store" className="w-10 h-10 object-contain" />
           <span
             className="font-bold tracking-widest text-sm"
             style={{
@@ -438,9 +438,9 @@ function Footer() {
               textShadow: 'none',
               filter: 'drop-shadow(0 0 6px rgba(0,212,255,0.5))',
             }}
-          >KIEL STORE</span>
+          >SHILTZ STORE</span>
         </div>
-        <p className="text-slate-600 text-sm">© 2025 Kiel Store. All rights reserved.</p>
+        <p className="text-slate-600 text-sm">© 2025 Shiltz Store. All rights reserved.</p>
       </div>
     </footer>
   )
