@@ -6,6 +6,12 @@ import { createClient } from '@supabase/supabase-js'
 const PIN = '121807030405'
 const EXPLORER = 'https://explorer.onechain.nexus/612055/tx/'
 
+const supabaseClient = typeof window !== 'undefined'
+  && process.env.NEXT_PUBLIC_SUPABASE_URL
+  && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  ? createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
+  : null
+
 type LogType = 'trade' | 'autobuy' | 'general' | 'chat'
 type Tab = 'trade' | 'autobuy' | 'general'
 
@@ -264,10 +270,8 @@ export default function LogTradePage() {
     setLoading(true)
     fetchLogs(tab).finally(() => setLoading(false))
 
-    const url     = process.env.NEXT_PUBLIC_SUPABASE_URL
-    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-    if (!url || !anonKey) return
-    const sb = createClient(url, anonKey)
+    if (!supabaseClient) return
+    const sb = supabaseClient
 
     const channel = sb
       .channel('bot_logs_realtime')
