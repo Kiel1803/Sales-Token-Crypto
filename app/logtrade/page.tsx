@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@supabase/supabase-js'
 
 const PIN = '121807030405'
+const EXPLORER = 'https://explorer.onechain.nexus/612055/tx/'
 
 type LogType = 'trade' | 'autobuy' | 'general' | 'chat'
 type Tab = 'trade' | 'autobuy' | 'general'
@@ -19,6 +20,15 @@ const TAB_LABEL: Record<Tab, string> = {
   trade:   'Log Trade',
   autobuy: 'Log Auto Buy',
   general: 'General',
+}
+
+function fullTime(iso: string) {
+  return new Date(iso).toLocaleString('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+    hour12: false,
+  }).replace(/\./g, ':') + ' WIB'
 }
 
 function timeOnly(iso: string) {
@@ -42,177 +52,153 @@ function parseTrade(msg: string) {
   const oneusd = msg.match(/oneusd=([\d.]+)/)?.[1]
   const token  = msg.match(/token=([\d,]+)/)?.[1]
   const price  = msg.match(/price=([\d.]+)/)?.[1]
+  const wallet = msg.match(/wallet=([^\s|]+)/)?.[1]
+  const tx     = msg.match(/tx=(0x[0-9a-fA-F]+)/)?.[1]
   const isBot  = msg.includes('| bot')
   if (!side) return null
-  return { side, oneusd: oneusd || '?', token: token || '?', price: price || '?', isBot }
-}
-
-function parsePending(msg: string) {
-  if (!msg.includes('[PENDING]')) return null
-  if (msg.includes('Detected')) {
-    const amount = msg.match(/~([\d.]+) ONEUSD/)?.[1]
-    return { kind: 'detected' as const, amount: amount || '?' }
-  }
-  if (msg.includes('Confirmed')) {
-    const amount = msg.match(/~([\d.]+) ONEUSD/)?.[1]
-    return { kind: 'confirmed' as const, amount: amount || '?' }
-  }
-  return null
+  return { side, oneusd: oneusd || '?', token: token || '?', price: price || '?', wallet: wallet || '?', tx: tx || '', isBot }
 }
 
 function parseAutobuy(msg: string) {
-  const isW1Buy  = msg.includes('Auto-buy W1 KR berhasil')
-  const isW2Buy  = msg.includes('Auto-buy W2 KR berhasil')
-  const isW1Fail = msg.includes('Auto-buy W1 KR gagal')
-  const isW2Fail = msg.includes('Auto-buy W2 KR gagal')
-  const isSell   = msg.includes('Auto-sell W1 KR:')
-  const isSellFail = msg.includes('Auto-sell W1 KR gagal')
-
-  if (isW1Buy || isW2Buy) {
-    const wallet = isW1Buy ? 'W1' : 'W2'
-    const hash   = msg.split('berhasil:')[1]?.trim()
-    return { kind: 'buy_ok' as const, wallet, hash }
+  if (msg.includes('Auto-buy W1 KR berhasil')) return { kind: 'buy_ok' as const, wallet: 'W1', detail: msg.split('berhasil:')[1]?.trim() }
+  if (msg.includes('Auto-buy W2 KR berhasil')) return { kind: 'buy_ok' as const, wallet: 'W2', detail: msg.split('berhasil:')[1]?.trim() }
+  if (msg.includes('Auto-buy W1 KR gagal'))   return { kind: 'buy_fail' as const, wallet: 'W1', detail: msg.split('gagal:')[1]?.trim() }
+  if (msg.includes('Auto-buy W2 KR gagal'))   return { kind: 'buy_fail' as const, wallet: 'W2', detail: msg.split('gagal:')[1]?.trim() }
+  if (msg.includes('Auto-sell W1 KR:')) {
+    const buy  = msg.match(/buy ([\d.]+) ONEUSD/)?.[1]
+    const jual = msg.match(/jual ([\d.]+) SHILTZx/)?.[1]
+    return { kind: 'sell_ok' as const, wallet: 'W1', buy, jual }
   }
-  if (isW1Fail || isW2Fail) {
-    const wallet = isW1Fail ? 'W1' : 'W2'
-    const reason = msg.split('gagal:')[1]?.trim()
-    return { kind: 'buy_fail' as const, wallet, reason }
-  }
-  if (isSell) {
-    const buy   = msg.match(/buy ([\d.]+) ONEUSD/)?.[1]
-    const jual  = msg.match(/jual ([\d.]+) SHILTZx/)?.[1]
-    return { kind: 'sell_ok' as const, buy, jual }
-  }
-  if (isSellFail) {
-    const reason = msg.split('gagal:')[1]?.trim()
-    return { kind: 'sell_fail' as const, reason }
-  }
+  if (msg.includes('Auto-sell W1 KR gagal')) return { kind: 'sell_fail' as const, wallet: 'W1', detail: msg.split('gagal:')[1]?.trim() }
   return null
 }
 
-// ─── Card components ─────────────────────────────────────────────────────────
+// ─── Cards ───────────────────────────────────────────────────────────────────
 
 function TradeCard({ log }: { log: LogEntry }) {
-  const trade   = parseTrade(log.message)
-  const pending = parseTrade(log.message) ? null : parsePending(log.message)
+  const trade = parseTrade(log.message)
+  if (!trade) return null
 
-  if (trade) {
-    const isBuy = trade.side === 'buy'
-    return (
-      <div className={`rounded-xl border p-3 ${isBuy ? 'border-green-800/60 bg-green-950/20' : 'border-red-800/60 bg-red-950/20'}`}>
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-2">
-            <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${isBuy ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}`}>
-              {isBuy ? 'BUY' : 'SELL'}
-            </span>
-            {trade.isBot && (
-              <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-900/60 text-yellow-400 border border-yellow-700/50">BOT</span>
-            )}
-          </div>
-          <span className="text-gray-500 text-xs">{timeOnly(log.created_at)}</span>
-        </div>
-        {isBuy ? (
-          <p className="text-sm text-white">
-            Beli <span className="text-green-400 font-semibold">{trade.oneusd} ONEUSD</span>
-            <span className="text-gray-500 mx-1">→</span>
-            <span className="text-cyan-400 font-semibold">{trade.token} SHILTZx</span>
-          </p>
-        ) : (
-          <p className="text-sm text-white">
-            Jual <span className="text-cyan-400 font-semibold">{trade.token} SHILTZx</span>
-            <span className="text-gray-500 mx-1">→</span>
-            <span className="text-green-400 font-semibold">{trade.oneusd} ONEUSD</span>
-          </p>
+  const isBuy = trade.side === 'buy'
+
+  return (
+    <div className={`rounded-2xl border p-4 ${isBuy ? 'border-green-700/60 bg-green-950/25' : 'border-red-700/60 bg-red-950/25'}`}>
+      {/* Header */}
+      <div className="flex items-center justify-between mb-3">
+        <span className={`font-bold text-sm flex items-center gap-1.5 ${isBuy ? 'text-green-400' : 'text-red-400'}`}>
+          <span>{isBuy ? '🟢' : '🔴'}</span>
+          {isBuy ? 'BUY' : 'SELL'} SHILTZx
+        </span>
+        {trade.isBot && (
+          <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-900/50 text-yellow-400 border border-yellow-700/50">BOT</span>
         )}
-        <p className="text-xs text-gray-600 mt-1">Price: {trade.price} ONEUSD</p>
       </div>
-    )
-  }
 
-  const pend = parsePending(log.message)
-  if (pend) {
-    const isConfirmed = pend.kind === 'confirmed'
-    return (
-      <div className="rounded-xl border border-orange-800/50 bg-orange-950/20 p-3">
-        <div className="flex items-center justify-between mb-1">
-          <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${isConfirmed ? 'bg-orange-600 text-white' : 'bg-orange-900 text-orange-300'}`}>
-            {isConfirmed ? 'PENDING CONFIRMED' : 'PENDING DETECT'}
-          </span>
-          <span className="text-gray-500 text-xs">{timeOnly(log.created_at)}</span>
+      {/* Info */}
+      <div className="flex flex-col gap-1.5 text-sm">
+        <div className="flex items-center gap-2">
+          <span>💰</span>
+          <span className="text-gray-400">ONEUSD:</span>
+          <span className="text-white font-semibold">{trade.oneusd}</span>
         </div>
-        <p className="text-sm text-white mt-1">
-          Sell terdeteksi: <span className="text-orange-400 font-semibold">~{pend.amount} ONEUSD</span>
-        </p>
+        <div className="flex items-center gap-2">
+          <span>🪙</span>
+          <span className="text-gray-400">Token:</span>
+          <span className="text-white font-semibold">{trade.token}</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span>📈</span>
+          <span className="text-gray-400">Price:</span>
+          <span className="text-white">{trade.price} ONEUSD</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span>👛</span>
+          <span className="text-gray-400">Wallet:</span>
+          <code className={`text-xs ${isBuy ? 'text-green-400' : 'text-red-400'}`}>{trade.wallet}</code>
+        </div>
+        <div className="flex items-center gap-2">
+          <span>🕐</span>
+          <span className="text-gray-300 text-xs">{fullTime(log.created_at)}</span>
+        </div>
+        {trade.tx && (
+          <div className="flex items-center gap-2 mt-1">
+            <span>🔗</span>
+            <a
+              href={`${EXPLORER}${trade.tx}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`text-sm font-semibold underline underline-offset-2 ${isBuy ? 'text-green-400 hover:text-green-300' : 'text-red-400 hover:text-red-300'}`}
+            >
+              Lihat TX
+            </a>
+          </div>
+        )}
       </div>
-    )
-  }
-
-  return <RawCard log={log} />
+    </div>
+  )
 }
 
 function AutobuyCard({ log }: { log: LogEntry }) {
   const ab = parseAutobuy(log.message)
+  if (!ab) return <RawCard log={log} />
 
-  if (ab?.kind === 'buy_ok') {
-    return (
-      <div className="rounded-xl border border-green-800/60 bg-green-950/20 p-3">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-green-600 text-white">AUTO BUY {ab.wallet} ✓</span>
-          <span className="text-gray-500 text-xs">{timeOnly(log.created_at)}</span>
-        </div>
-        <p className="text-sm text-gray-300 font-mono break-all">{ab.hash}</p>
+  if (ab.kind === 'buy_ok') return (
+    <div className="rounded-2xl border border-green-700/60 bg-green-950/25 p-4">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-green-400 font-bold text-sm">🤖 AUTO BUY {ab.wallet} ✓</span>
+        <span className="text-gray-500 text-xs">{timeOnly(log.created_at)}</span>
       </div>
-    )
-  }
+      {ab.detail && (
+        <a href={`${EXPLORER}${ab.detail}`} target="_blank" rel="noopener noreferrer"
+          className="text-xs text-green-400 underline underline-offset-2 font-mono break-all">
+          {ab.detail}
+        </a>
+      )}
+    </div>
+  )
 
-  if (ab?.kind === 'buy_fail') {
-    return (
-      <div className="rounded-xl border border-red-800/60 bg-red-950/20 p-3">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-red-600 text-white">AUTO BUY {ab.wallet} GAGAL</span>
-          <span className="text-gray-500 text-xs">{timeOnly(log.created_at)}</span>
-        </div>
-        <p className="text-sm text-red-300">{ab.reason}</p>
+  if (ab.kind === 'buy_fail') return (
+    <div className="rounded-2xl border border-red-700/60 bg-red-950/25 p-4">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-red-400 font-bold text-sm">🤖 AUTO BUY {ab.wallet} GAGAL</span>
+        <span className="text-gray-500 text-xs">{timeOnly(log.created_at)}</span>
       </div>
-    )
-  }
+      <p className="text-xs text-red-300">{ab.detail}</p>
+    </div>
+  )
 
-  if (ab?.kind === 'sell_ok') {
-    return (
-      <div className="rounded-xl border border-blue-800/60 bg-blue-950/20 p-3">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-600 text-white">AUTO SELL W1 ✓</span>
-          <span className="text-gray-500 text-xs">{timeOnly(log.created_at)}</span>
-        </div>
-        <p className="text-sm text-white">
-          Trigger buy <span className="text-blue-400 font-semibold">{ab.buy} ONEUSD</span>
-          <span className="text-gray-500 mx-1">→</span>
-          jual <span className="text-cyan-400 font-semibold">{ab.jual} SHILTZx</span>
-        </p>
+  if (ab.kind === 'sell_ok') return (
+    <div className="rounded-2xl border border-blue-700/60 bg-blue-950/25 p-4">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-blue-400 font-bold text-sm">🤖 AUTO SELL {ab.wallet} ✓</span>
+        <span className="text-gray-500 text-xs">{timeOnly(log.created_at)}</span>
       </div>
-    )
-  }
+      <p className="text-sm text-white">
+        Trigger buy <span className="text-blue-400 font-semibold">{ab.buy} ONEUSD</span>
+        <span className="text-gray-500 mx-1">→</span>
+        jual <span className="text-cyan-400 font-semibold">{ab.jual} SHILTZx</span>
+      </p>
+    </div>
+  )
 
-  if (ab?.kind === 'sell_fail') {
-    return (
-      <div className="rounded-xl border border-red-800/60 bg-red-950/20 p-3">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-red-600 text-white">AUTO SELL GAGAL</span>
-          <span className="text-gray-500 text-xs">{timeOnly(log.created_at)}</span>
-        </div>
-        <p className="text-sm text-red-300">{ab.reason}</p>
+  if (ab.kind === 'sell_fail') return (
+    <div className="rounded-2xl border border-red-700/60 bg-red-950/25 p-4">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-red-400 font-bold text-sm">🤖 AUTO SELL GAGAL</span>
+        <span className="text-gray-500 text-xs">{timeOnly(log.created_at)}</span>
       </div>
-    )
-  }
+      <p className="text-xs text-red-300">{ab.detail}</p>
+    </div>
+  )
 
   return <RawCard log={log} />
 }
 
 function ChatCard({ log }: { log: LogEntry }) {
   return (
-    <div className="rounded-xl border border-yellow-800/50 bg-yellow-950/20 p-3">
+    <div className="rounded-2xl border border-yellow-800/50 bg-yellow-950/20 p-3">
       <div className="flex items-center justify-between mb-1">
-        <span className="text-xs font-semibold text-yellow-400">Catatan</span>
+        <span className="text-xs font-semibold text-yellow-400">💬 Catatan</span>
         <span className="text-gray-500 text-xs">{timeOnly(log.created_at)}</span>
       </div>
       <p className="text-sm text-yellow-200">{log.message}</p>
@@ -221,33 +207,25 @@ function ChatCard({ log }: { log: LogEntry }) {
 }
 
 function RawCard({ log }: { log: LogEntry }) {
-  const colorMap: Record<string, string> = {
-    trade:   'text-cyan-300',
-    autobuy: 'text-green-300',
-    general: 'text-gray-300',
-    chat:    'text-yellow-300',
-  }
   return (
-    <div className="rounded-xl border border-gray-800 bg-gray-900/40 p-3">
+    <div className="rounded-2xl border border-gray-800 bg-gray-900/40 p-3">
       <div className="flex items-center justify-between mb-1">
-        <span className="text-xs text-gray-600">{log.type}</span>
+        <span className="text-xs text-gray-600 uppercase">{log.type}</span>
         <span className="text-gray-600 text-xs">{timeOnly(log.created_at)}</span>
       </div>
-      <p className={`text-xs leading-relaxed break-all font-mono ${colorMap[log.type] || 'text-gray-300'}`}>
-        {log.message}
-      </p>
+      <p className="text-xs leading-relaxed break-all font-mono text-gray-400">{log.message}</p>
     </div>
   )
 }
 
 function LogCard({ log, tab }: { log: LogEntry; tab: Tab }) {
-  if (log.type === 'chat') return <ChatCard log={log} />
+  if (log.type === 'chat')    return <ChatCard log={log} />
   if (log.type === 'trade')   return <TradeCard log={log} />
   if (log.type === 'autobuy') return <AutobuyCard log={log} />
   return <RawCard log={log} />
 }
 
-// ─── Main page ───────────────────────────────────────────────────────────────
+// ─── Main ────────────────────────────────────────────────────────────────────
 
 export default function LogTradePage() {
   const [pin, setPin]           = useState('')
@@ -348,7 +326,10 @@ export default function LogTradePage() {
     )
   }
 
-  const reversedLogs = [...logs].reverse()
+  // For trade tab, only show parseable [TRADE] entries
+  const displayLogs = tab === 'trade'
+    ? [...logs].reverse().filter(l => parseTrade(l.message))
+    : [...logs].reverse()
 
   return (
     <div className="min-h-screen bg-gray-950 text-white flex">
@@ -383,7 +364,6 @@ export default function LogTradePage() {
 
       {/* Main */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Header */}
         <div className="border-b border-gray-800 px-5 py-3 flex items-center justify-between bg-gray-900/50 shrink-0">
           <div className="text-sm font-semibold text-white">{TAB_LABEL[tab]}</div>
           <div className="flex items-center gap-3">
@@ -391,28 +371,26 @@ export default function LogTradePage() {
               <input type="checkbox" checked={autoScroll} onChange={e => setAutoScroll(e.target.checked)} className="accent-cyan-500" />
               Auto scroll
             </label>
-            <span className="text-xs text-gray-500">{logs.length} entri</span>
+            <span className="text-xs text-gray-500">{displayLogs.length} entri</span>
           </div>
         </div>
 
-        {/* Log list */}
         <div
-          className="flex-1 overflow-y-auto p-4 flex flex-col gap-2"
+          className="flex-1 overflow-y-auto p-4 flex flex-col gap-3"
           style={{ maxHeight: tab === 'general' ? 'calc(100vh - 160px)' : 'calc(100vh - 100px)' }}
         >
-          {loading && logs.length === 0 && (
+          {loading && displayLogs.length === 0 && (
             <div className="text-gray-500 text-sm text-center mt-10">Memuat log...</div>
           )}
-          {!loading && logs.length === 0 && (
+          {!loading && displayLogs.length === 0 && (
             <div className="text-gray-600 text-sm text-center mt-10">Belum ada log.</div>
           )}
-          {reversedLogs.map(log => (
+          {displayLogs.map(log => (
             <LogCard key={log.id} log={log} tab={tab} />
           ))}
           <div ref={bottomRef} />
         </div>
 
-        {/* Chat input (General only) */}
         {tab === 'general' && (
           <form onSubmit={sendChat} className="border-t border-gray-800 p-3 flex gap-2 bg-gray-900/50 shrink-0">
             <input
