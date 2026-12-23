@@ -7,12 +7,8 @@ const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
 const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] })
 
 export const metadata: Metadata = {
-  title: 'Shiltz Store — Token Game Premium',
-  description: 'Beli Shiltz Crystal, token game premium untuk membeli item dalam game. Proses cepat dan aman.',
-  icons: {
-    icon: '/kiel_store.png',
-    apple: '/kiel_store.png',
-  },
+  title: 'Shiltz Store',
+  description: 'Beli Shiltz Crystal token game untuk membeli item dalam game. Proses cepat dan aman.',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
