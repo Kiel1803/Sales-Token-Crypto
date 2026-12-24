@@ -385,9 +385,9 @@ export default function LogTradePage() {
     : [...logs].reverse()
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white flex flex-col md:flex-row">
+    <div className="h-screen overflow-hidden bg-gray-950 text-white flex flex-col md:flex-row">
       {/* Sidebar — desktop only */}
-      <aside className="hidden md:flex w-52 bg-gray-900 border-r border-gray-800 flex-col shrink-0">
+      <aside className="hidden md:flex w-52 bg-gray-900 border-r border-gray-800 flex-col shrink-0 h-full">
         <div className="p-4 border-b border-gray-800">
           <div className="text-cyan-400 font-bold text-lg">Log Trade</div>
           <div className="text-gray-500 text-xs mt-0.5">bot-kr monitor</div>
@@ -416,7 +416,7 @@ export default function LogTradePage() {
       </aside>
 
       {/* Main */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
         {/* Header */}
         <div className="border-b border-gray-800 px-4 py-3 flex items-center justify-between bg-gray-900/50 shrink-0">
           <div className="flex items-center gap-2">
@@ -433,7 +433,7 @@ export default function LogTradePage() {
         </div>
 
         {/* Log list */}
-        <div className="flex-1 overflow-y-auto p-3 md:p-4 flex flex-col gap-3 pb-20 md:pb-4">
+        <div className="flex-1 overflow-y-auto p-3 md:p-4 flex flex-col gap-3 pb-20 md:pb-4 min-h-0">
           {loading && displayLogs.length === 0 && (
             <div className="text-gray-500 text-sm text-center mt-10">Memuat log...</div>
           )}
